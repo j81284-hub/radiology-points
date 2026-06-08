@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>放射科報告點數管理</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Spline+Sans+Mono:wght@400;500;600&display=swap');
+  :root { --ink:#0d1b2a; --paper:#f4f1ea; --card:#fffdf7; --accent:#e63946; --accent2:#1d7874; --gold:#c9a227; --line:#d8d2c4; --shadow:10px 10px 0 rgba(13,27,42,0.85); }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  body { font-family:'Bricolage Grotesque',sans-serif; background:var(--paper); color:var(--ink); min-height:100vh; padding:18px 16px 60px; overflow-x:hidden; }
+  .wrap { max-width:520px; margin:0 auto; }
+  header { margin-bottom:16px; }
+  .eyebrow { font-family:'Spline Sans Mono',monospace; font-size:11px; letter-spacing:3px; text-transform:uppercase; color:var(--accent2); font-weight:600; margin-bottom:4px; }
+  h1 { font-size:30px; font-weight:800; line-height:0.98; }
+  h1 span { color:var(--accent); }
+
+  /* combined total banner */
+  .combined { background:linear-gradient(135deg,#1d7874,#0d1b2a); color:var(--paper); border-radius:16px; padding:16px 20px; margin-bottom:16px; box-shadow:var(--shadow); }
+  .combined .clabel { font-family:'Spline Sans Mono',monospace; font-size:10px; letter-spacing:2px; text-transform:uppercase; opacity:.75; }
+  .combined .crow { display:flex; align-items:baseline; justify-content:space-between; margin-top:4px; }
+  .combined .cbig { font-size:40px; font-weight:800; line-height:1; }
+  .combined .cbig small { font-size:22px; color:var(--gold); margin-right:2px; }
+  .combined .cbreak { font-family:'Spline Sans Mono',monospace; font-size:11px; opacity:.8; text-align:right; line-height:1.5; }
+
+  /* hospital tabs */
+  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:18px; }
+  .tab { font-family:'Bricolage Grotesque',sans-serif; font-weight:800; font-size:15px; padding:13px 10px; border:2px solid var(--ink); border-radius:13px; background:var(--card); color:var(--ink); cursor:pointer; box-shadow:3px 3px 0 var(--ink); transition:transform .08s, box-shadow .08s; }
+  .tab .tsub { display:block; font-family:'Spline Sans Mono',monospace; font-size:10px; font-weight:500; color:#6b6457; margin-top:2px; letter-spacing:.5px; }
+  .tab.active { background:var(--ink); color:var(--paper); box-shadow:3px 3px 0 var(--gold); }
+  .tab.active .tsub { color:rgba(255,255,255,0.65); }
+
+  .month-nav { display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--ink); color:var(--paper); border-radius:14px; padding:10px 12px; margin-bottom:18px; }
+  .month-nav button { background:rgba(255,255,255,0.12); color:var(--paper); border:none; width:38px; height:38px; border-radius:10px; font-size:20px; font-weight:700; }
+  .month-nav button:disabled { opacity:.25; }
+  .month-nav .mtitle { font-family:'Spline Sans Mono',monospace; font-weight:600; font-size:15px; text-align:center; flex:1; }
+  .badge-closed { display:inline-block; font-size:9px; background:var(--gold); color:var(--ink); padding:2px 7px; border-radius:100px; margin-left:6px; vertical-align:middle; }
+
+  .hero { background:var(--ink); color:var(--paper); border-radius:20px; padding:26px 24px; margin-bottom:18px; position:relative; overflow:hidden; box-shadow:var(--shadow); }
+  .hero-label { font-family:'Spline Sans Mono',monospace; font-size:11px; letter-spacing:2px; text-transform:uppercase; opacity:.7; }
+  .hero-points { font-size:64px; font-weight:800; line-height:1; margin:6px 0; }
+  .hero-points .unit { font-size:20px; color:var(--gold); margin-left:6px; }
+  .hero-sub { font-family:'Spline Sans Mono',monospace; font-size:13px; opacity:.8; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px; }
+  .stat { background:var(--card); border:2px solid var(--ink); border-radius:16px; padding:16px; box-shadow:4px 4px 0 var(--ink); }
+  .stat .k { font-family:'Spline Sans Mono',monospace; font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:#6b6457; }
+  .stat .v { font-size:32px; font-weight:800; line-height:1.1; margin-top:2px; }
+  .stat .v small { font-size:14px; font-weight:600; color:#6b6457; }
+  .panel { background:var(--card); border:2px solid var(--ink); border-radius:18px; padding:20px; margin-bottom:18px; box-shadow:5px 5px 0 var(--ink); }
+  .panel.locked { opacity:.7; }
+  .panel h2 { font-size:16px; font-weight:800; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+  .panel h2 .dot { width:10px; height:10px; background:var(--accent); border-radius:3px; }
+  .panel h2 .dot.teal { background:var(--accent2); }
+  .sub-label { font-family:'Spline Sans Mono',monospace; font-size:11px; letter-spacing:1px; text-transform:uppercase; color:#6b6457; margin:14px 0 8px; font-weight:600; }
+  .lock-note { font-family:'Spline Sans Mono',monospace; font-size:11px; color:var(--gold); background:rgba(201,162,39,0.12); padding:8px 12px; border-radius:10px; margin-bottom:8px; }
+  label { display:block; font-family:'Spline Sans Mono',monospace; font-size:11px; letter-spacing:1px; text-transform:uppercase; color:#6b6457; margin-bottom:6px; }
+  input { width:100%; font-family:'Spline Sans Mono',monospace; font-size:18px; padding:12px 14px; border:2px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); font-weight:600; }
+  input:focus { outline:none; border-color:var(--accent2); }
+  input:disabled { background:#efece4; color:#9b9486; }
+  .field { margin-bottom:14px; }
+  button { font-family:'Bricolage Grotesque',sans-serif; border:none; }
+  .btn-primary { width:100%; background:var(--accent); color:#fff; font-size:16px; font-weight:800; padding:14px; border-radius:12px; border:2px solid var(--ink); box-shadow:4px 4px 0 var(--ink); }
+  .btn-primary:disabled { background:#cfc8ba; box-shadow:4px 4px 0 #b8b2a4; border-color:#b8b2a4; }
+  .rate-row { display:grid; grid-template-columns:1fr 90px 36px; gap:8px; align-items:center; margin-bottom:8px; }
+  .rate-row input { font-size:15px; padding:9px 11px; }
+  .rate-del { background:none; border:2px solid var(--line); border-radius:10px; height:40px; font-size:18px; color:var(--accent); font-weight:700; }
+  .add-rate { background:var(--ink); color:var(--paper); font-size:13px; font-weight:700; padding:9px 14px; border-radius:10px; margin-top:4px; }
+  .count-row { display:grid; grid-template-columns:1fr 138px; gap:10px; align-items:center; margin-bottom:8px; }
+  .count-row .nm { font-size:14px; font-weight:600; }
+  .count-row .nm small { color:#9b9486; font-family:'Spline Sans Mono',monospace; }
+  .stepper { display:grid; grid-template-columns:38px 1fr 38px; gap:0; align-items:stretch; border:2px solid var(--line); border-radius:11px; overflow:hidden; background:#fff; }
+  .stepper input { border:none; border-radius:0; text-align:center; padding:10px 2px; font-size:17px; width:100%; -moz-appearance:textfield; }
+  .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+  .stepper button { border:none; background:var(--paper); color:var(--ink); font-size:22px; font-weight:700; line-height:1; padding:0; cursor:pointer; -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+  .stepper button:active { background:var(--accent); color:#fff; }
+  .stepper button.minus { border-right:2px solid var(--line); }
+  .stepper button.plus { border-left:2px solid var(--line); }
+  .stepper button:disabled { opacity:.35; }
+  .log-entry { display:grid; grid-template-columns:1fr auto auto; gap:10px; align-items:center; padding:12px 0; border-bottom:1.5px dashed var(--line); }
+  .log-entry:last-child { border-bottom:none; }
+  .log-date { font-family:'Spline Sans Mono',monospace; font-size:13px; font-weight:600; }
+  .log-detail { font-size:11px; color:#6b6457; margin-top:2px; line-height:1.4; }
+  .log-pts { font-family:'Spline Sans Mono',monospace; font-weight:700; font-size:15px; color:var(--accent2); }
+  .log-x { background:none; border:none; font-size:18px; color:#b8b2a4; font-weight:700; padding:0 4px; }
+  .day-card { border:2px solid var(--line); border-radius:13px; margin-bottom:10px; overflow:hidden; }
+  .day-head { display:grid; grid-template-columns:auto 1fr auto auto; gap:10px; align-items:center; padding:12px 14px; cursor:pointer; background:var(--paper); -webkit-user-select:none; user-select:none; }
+  .day-head:active { background:#ece6d8; }
+  .day-caret { font-size:13px; color:#9b9486; width:14px; transition:transform .15s; display:inline-block; }
+  .day-card.open .day-caret { transform:rotate(90deg); }
+  .day-dateblk { min-width:0; }
+  .day-date { font-family:'Spline Sans Mono',monospace; font-size:14px; font-weight:700; }
+  .day-summary { font-size:11px; color:#6b6457; margin-top:2px; line-height:1.4; word-break:break-word; }
+  .day-pts { font-family:'Spline Sans Mono',monospace; font-weight:700; font-size:15px; color:var(--accent2); white-space:nowrap; }
+  .day-count-badge { font-family:'Spline Sans Mono',monospace; font-size:10px; background:var(--ink); color:var(--paper); border-radius:100px; padding:2px 8px; white-space:nowrap; }
+  .day-body { display:none; padding:0 14px 6px; }
+  .day-card.open .day-body { display:block; }
+  .day-body .log-entry { padding:10px 0; }
+  .empty { text-align:center; color:#9b9486; font-size:13px; padding:16px 0; font-family:'Spline Sans Mono',monospace; }
+  .footnote { font-family:'Spline Sans Mono',monospace; font-size:10px; color:#9b9486; text-align:center; margin-top:18px; line-height:1.6; }
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(80px); background:var(--accent2); color:#fff; padding:12px 22px; border-radius:100px; font-weight:700; font-size:14px; box-shadow:var(--shadow); transition:transform .3s; z-index:50; max-width:90%; text-align:center; }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+  .toast.err { background:var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">RADIOLOGY</div>
+    <h1>報告<span>點數</span>儀表板</h1>
+  </header>
+
+  <div class="combined">
+    <div class="clabel" id="combinedLabel">本月兩院合計金額</div>
+    <div class="crow">
+      <div class="cbig"><small>$</small><span id="combinedMoney">0</span></div>
+      <div class="cbreak" id="combinedBreak">癌醫 $0 / 總院 $0</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" id="tabA"><span id="tabAName">癌醫</span><span class="tsub" id="tabASub">0 pts</span></button>
+    <button class="tab" id="tabB"><span id="tabBName">總院</span><span class="tsub" id="tabBSub">0 pts</span></button>
+  </div>
+
+  <div class="month-nav">
+    <button id="prevMonth">&#8249;</button>
+    <div class="mtitle" id="monthTitle">-</div>
+    <button id="nextMonth">&#8250;</button>
+  </div>
+
+  <div class="hero">
+    <div class="hero-label" id="heroLabel">本月累計點數</div>
+    <div class="hero-points"><span id="totalPts">0</span><span class="unit">pts</span></div>
+    <div class="hero-sub" id="heroBreak">報告 0 / 操作 0</div>
+  </div>
+
+  <div class="grid2">
+    <div class="stat"><div class="k">當月報告總數</div><div class="v"><span id="reportCount">0</span> <small>份</small></div></div>
+    <div class="stat"><div class="k">當月操作數</div><div class="v"><span id="procCount">0</span> <small>件</small></div></div>
+  </div>
+
+  <div class="stat" id="todayCard" style="margin-bottom:18px; background:linear-gradient(135deg,#fffdf7,#f4ecd8); border-color:var(--gold);">
+    <div class="k" id="todayLabel">今日金額 · 癌醫（每日歸零）</div>
+    <div class="v" style="display:flex; align-items:baseline; justify-content:space-between;">
+      <span><small style="color:var(--gold)">$</small><span id="todayMoney">0</span></span>
+      <span style="font-family:'Spline Sans Mono',monospace; font-size:12px; font-weight:600; color:#6b6457;" id="todayBreak">0 點</span>
+    </div>
+  </div>
+
+  <div class="panel" id="valuePanel">
+    <h2><span class="dot gold"></span>每點金額 · <span id="valueHosp">癌醫</span></h2>
+    <div style="display:grid; grid-template-columns:auto 1fr; gap:10px; align-items:center;">
+      <label style="margin:0">1 點 = $</label>
+      <input type="number" id="valuePerPoint" min="0" step="0.1" placeholder="0">
+    </div>
+    <div style="font-family:'Spline Sans Mono',monospace; font-size:11px; color:#6b6457; margin-top:10px;">本月 <span id="valHospPts">0</span> 點 = <span style="color:var(--accent2);font-weight:700">$<span id="valHospMoney">0</span></span></div>
+  </div>
+
+  <div class="panel" id="inputPanel">
+    <h2><span class="dot"></span>今日輸入 · <span id="inputHosp">癌醫</span></h2>
+    <div id="lockBanner"></div>
+    <div class="field"><label>日期</label><input type="date" id="logDate"></div>
+    <div class="sub-label">今日報告數量</div>
+    <div id="reportInputs"></div>
+    <div class="sub-label">今日操作數量</div>
+    <div id="procInputs"></div>
+    <button class="btn-primary" id="addBtn" style="margin-top:14px">+ 記錄今日</button>
+  </div>
+
+  <div class="panel">
+    <h2><span class="dot teal"></span>報告類別與點數 · <span id="rateHospR">癌醫</span></h2>
+    <div id="reportRateList"></div>
+    <button class="add-rate" id="addReportBtn">+ 新增報告類別</button>
+  </div>
+
+  <div class="panel">
+    <h2><span class="dot"></span>操作項目與點數 · <span id="rateHospP">癌醫</span></h2>
+    <div id="procRateList"></div>
+    <button class="add-rate" id="addProcBtn">+ 新增操作項目</button>
+  </div>
+
+  <div class="panel">
+    <h2><span class="dot"></span><span id="logTitle">當月紀錄</span></h2>
+    <div id="logList"><div class="empty">尚無紀錄</div></div>
+  </div>
+
+  <div class="panel">
+    <h2><span class="dot gold"></span>資料備份</h2>
+    <div style="font-family:'Spline Sans Mono',monospace; font-size:11px; color:#6b6457; line-height:1.5; margin-bottom:12px;">資料已自動儲存在本機瀏覽器。可匯出 JSON 檔到 iCloud／Google Drive 備份，或換手機時匯入還原。</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <button id="exportBtn" style="background:var(--accent2); color:#fff; font-weight:800; font-size:14px; padding:12px; border-radius:11px; border:2px solid var(--ink); box-shadow:3px 3px 0 var(--ink);">匯出備份</button>
+      <button id="importBtn" style="background:var(--card); color:var(--ink); font-weight:800; font-size:14px; padding:12px; border-radius:11px; border:2px solid var(--ink); box-shadow:3px 3px 0 var(--ink);">匯入還原</button>
+    </div>
+    <div id="savedStamp" style="font-family:'Spline Sans Mono',monospace; font-size:10px; color:#9b9486; text-align:center; margin-top:10px;"></div>
+    <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+  </div>
+
+  <div class="footnote">癌醫與總院分開計算，最上方顯示兩院合計金額<br>每月 1 號至月底為一個結算週期 · 資料自動儲存於本機</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+window.onerror = function(msg){
+  var t=document.getElementById('toast');
+  if(t){ t.textContent='JS 錯誤: '+msg; t.className='toast show err'; }
+  return false;
+};
+</script>
+<script>
+function pad(n){ n=''+n; return n.length<2 ? '0'+n : n; }
+function ymOf(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1); }
+var TODAY = new Date();
+var CURRENT_YM = ymOf(TODAY);
+var TODAY_STR = CURRENT_YM + '-' + pad(TODAY.getDate());
+
+/* ---- two independent hospital datasets ---- */
+function newHospital(name, vpp){
+  return {
+    name: name,
+    valuePerPoint: vpp,
+    reportRates: [ {name:"CT",pts:3}, {name:"MR",pts:5}, {name:"X-ray",pts:1} ],
+    procRates:   [ {name:"TACE",pts:5}, {name:"CT-guided ablation",pts:6}, {name:"Port-A",pts:3} ],
+    logs: [],
+    closedMonths: {}
+  };
+}
+var data = {
+  A: newHospital("癌醫", 100),
+  B: newHospital("總院", 100)
+};
+var activeHosp = 'A';   // which tab is selected
+var viewYM = CURRENT_YM;
+var openDays = {};      // which day cards are expanded, keyed "A:2026-06-08"
+
+function H(){ return data[activeHosp]; }
+function $(id){ return document.getElementById(id); }
+function fmt(n){ return (Math.round(n*100)/100).toString(); }
+function isViewingCurrent(){ return viewYM === CURRENT_YM; }
+function isClosed(h, ym){ return h.closedMonths[ym] ? true : false; }
+function findRate(arr,name){ for(var i=0;i<arr.length;i++){ if(arr[i].name===name) return arr[i]; } return null; }
+
+function computeMonthFor(h, ym){
+  var totalPts=0, reportCount=0, procCount=0, i, k, r;
+  for(i=0;i<h.logs.length;i++){
+    var l=h.logs[i];
+    if(l.date.slice(0,7)!==ym) continue;
+    var p=0;
+    for(k in l.reports){ if(l.reports.hasOwnProperty(k)){ r=findRate(h.reportRates,k); p+=l.reports[k]*(r?r.pts:0); reportCount+=l.reports[k]; } }
+    for(k in l.procs){ if(l.procs.hasOwnProperty(k)){ r=findRate(h.procRates,k); p+=l.procs[k]*(r?r.pts:0); procCount+=l.procs[k]; } }
+    l.points=p; totalPts+=p;
+  }
+  return {totalPts:totalPts, reportCount:reportCount, procCount:procCount};
+}
+function monthPtsFor(h, ym){
+  if(isClosed(h, ym)){ computeMonthFor(h, ym); return h.closedMonths[ym].totalPts; }
+  return computeMonthFor(h, ym).totalPts;
+}
+function todayPtsFor(h){
+  var pts=0, i, k, r;
+  for(i=0;i<h.logs.length;i++){
+    var l=h.logs[i];
+    if(l.date!==TODAY_STR) continue;
+    for(k in l.reports){ if(l.reports.hasOwnProperty(k)){ r=findRate(h.reportRates,k); pts+=l.reports[k]*(r?r.pts:0); } }
+    for(k in l.procs){ if(l.procs.hasOwnProperty(k)){ r=findRate(h.procRates,k); pts+=l.procs[k]*(r?r.pts:0); } }
+  }
+  return pts;
+}
+function runAutoCloseFor(h){
+  var seen={}, i, ym;
+  for(i=0;i<h.logs.length;i++){ seen[h.logs[i].date.slice(0,7)]=true; }
+  for(ym in seen){ if(seen.hasOwnProperty(ym)){ if(ym<CURRENT_YM && !h.closedMonths[ym]){ h.closedMonths[ym]=computeMonthFor(h,ym); } } }
+}
+function earliestYM(){
+  var e=CURRENT_YM, i, ym, hk, h;
+  for(hk in data){ if(data.hasOwnProperty(hk)){ h=data[hk];
+    for(i=0;i<h.logs.length;i++){ ym=h.logs[i].date.slice(0,7); if(ym<e) e=ym; }
+    for(ym in h.closedMonths){ if(h.closedMonths.hasOwnProperty(ym)){ if(ym<e) e=ym; } }
+  } }
+  return e;
+}
+function monthLogs(){
+  var out=[], i, h=H();
+  for(i=0;i<h.logs.length;i++){ if(h.logs[i].date.slice(0,7)===viewYM) out.push(h.logs[i]); }
+  return out;
+}
+
+/* ---- rate editors (operate on active hospital) ---- */
+function updateCountLabel(key, i, rate){
+  var lbl=$('lbl-'+key+'-'+i);
+  if(lbl){ lbl.innerHTML=''; lbl.appendChild(document.createTextNode((rate.name||'未命名')+' ')); var sm=document.createElement('small'); sm.appendChild(document.createTextNode(fmt(rate.pts)+'pt')); lbl.appendChild(sm); }
+}
+function makeRateRow(arr, i, isReport){
+  var key = isReport ? 'rep' : 'proc';
+  var d=document.createElement('div'); d.className='rate-row';
+  var nameI=document.createElement('input'); nameI.setAttribute('type','text'); nameI.value=arr[i].name; nameI.setAttribute('placeholder', isReport?'類別名稱':'名稱');
+  nameI.oninput=function(){ arr[i].name=this.value; updateCountLabel(key, i, arr[i]); };
+  nameI.onchange=function(){ save(); renderAll(); };
+  var ptsI=document.createElement('input'); ptsI.setAttribute('type','number'); ptsI.setAttribute('min','0'); ptsI.setAttribute('step','0.1'); ptsI.setAttribute('inputmode','decimal'); ptsI.value=arr[i].pts;
+  ptsI.oninput=function(){ arr[i].pts=parseFloat(this.value)||0; updateCountLabel(key, i, arr[i]); renderStats(); };
+  ptsI.onchange=function(){ save(); renderAll(); };
+  var del=document.createElement('button'); del.className='rate-del'; del.appendChild(document.createTextNode('\u00D7'));
+  del.onclick=function(){ arr.splice(i,1); renderReportRates(); renderProcRates(); renderInputs(); renderStats(); save(); };
+  d.appendChild(nameI); d.appendChild(ptsI); d.appendChild(del);
+  return d;
+}
+function renderReportRates(){
+  var c=$('reportRateList'); c.innerHTML=''; var arr=H().reportRates;
+  for(var i=0;i<arr.length;i++){ c.appendChild(makeRateRow(arr, i, true)); }
+}
+function renderProcRates(){
+  var c=$('procRateList'); c.innerHTML=''; var arr=H().procRates;
+  for(var i=0;i<arr.length;i++){ c.appendChild(makeRateRow(arr, i, false)); }
+}
+
+function buildCounts(container, rates, key){
+  container.innerHTML='';
+  if(!rates || rates.length===0){ container.innerHTML='<div class="empty" style="padding:6px 0">（尚未設定，請至下方新增）</div>'; return; }
+  for(var i=0;i<rates.length;i++){
+    var row=document.createElement('div'); row.className='count-row';
+    var span=document.createElement('span'); span.className='nm'; span.id='lbl-'+key+'-'+i;
+    span.appendChild(document.createTextNode((rates[i].name||'未命名')+' '));
+    var sm=document.createElement('small'); sm.appendChild(document.createTextNode(fmt(rates[i].pts)+'pt'));
+    span.appendChild(sm);
+
+    var step=document.createElement('div'); step.className='stepper';
+    var minus=document.createElement('button'); minus.className='minus'; minus.setAttribute('type','button'); minus.appendChild(document.createTextNode('\u2212'));
+    var inp=document.createElement('input'); inp.setAttribute('type','number'); inp.setAttribute('min','0'); inp.setAttribute('inputmode','numeric'); inp.setAttribute('placeholder','0'); inp.value='';
+    inp.setAttribute('data-'+key, i);
+    var plus=document.createElement('button'); plus.className='plus'; plus.setAttribute('type','button'); plus.appendChild(document.createTextNode('+'));
+
+    (function(inp, minus){
+      function curr(){ return parseInt(inp.value,10)||0; }
+      function setv(n){ if(n<0) n=0; inp.value = n===0 ? '' : ''+n; minus.disabled = (n<=0); }
+      minus.onclick=function(){ setv(curr()-1); };
+      plus.onclick=function(){ setv(curr()+1); };
+      inp.oninput=function(){ minus.disabled = (curr()<=0); };
+      minus.disabled = (curr()<=0);
+    })(inp, minus);
+
+    step.appendChild(minus); step.appendChild(inp); step.appendChild(plus);
+    row.appendChild(span); row.appendChild(step);
+    container.appendChild(row);
+  }
+}
+function renderInputs(){
+  buildCounts($('reportInputs'), H().reportRates, 'rep');
+  buildCounts($('procInputs'), H().procRates, 'proc');
+  var lock = !isViewingCurrent();
+  var all=document.querySelectorAll('[data-rep],[data-proc]');
+  for(var i=0;i<all.length;i++){ all[i].disabled=lock; }
+  var steps=document.querySelectorAll('.stepper button');
+  for(var j=0;j<steps.length;j++){ steps[j].disabled=lock; }
+  $('logDate').disabled=lock; $('addBtn').disabled=lock;
+}
+
+function addLog(){
+  if(!isViewingCurrent()){ toast('只能在當月新增紀錄',true); return; }
+  var date=$('logDate').value || (CURRENT_YM+'-'+pad(TODAY.getDate()));
+  if(date.slice(0,7)!==CURRENT_YM){ toast('日期需在本月',true); return; }
+  var h=H();
+  var reports={}, procs={}, i, idx, v;
+  var repEls=document.querySelectorAll('[data-rep]');
+  for(i=0;i<repEls.length;i++){ v=parseInt(repEls[i].value,10)||0; if(v>0){ idx=repEls[i].getAttribute('data-rep'); reports[h.reportRates[idx].name]=v; } }
+  var procEls=document.querySelectorAll('[data-proc]');
+  for(i=0;i<procEls.length;i++){ v=parseInt(procEls[i].value,10)||0; if(v>0){ idx=procEls[i].getAttribute('data-proc'); procs[h.procRates[idx].name]=v; } }
+  var hasR=false, hasP=false, k;
+  for(k in reports){ if(reports.hasOwnProperty(k)) hasR=true; }
+  for(k in procs){ if(procs.hasOwnProperty(k)) hasP=true; }
+  if(!hasR && !hasP){ toast('請輸入內容',true); return; }
+  h.logs.unshift({date:date, reports:reports, procs:procs, points:0});
+  var clr=document.querySelectorAll('[data-rep],[data-proc]');
+  for(i=0;i<clr.length;i++){ clr[i].value=''; }
+  renderAll(); toast('已記錄 · '+h.name);
+}
+function delLogObj(l){
+  var h=H(); var gi=-1, i;
+  for(i=0;i<h.logs.length;i++){ if(h.logs[i]===l){ gi=i; break; } }
+  if(gi>-1){ h.logs.splice(gi,1); renderAll(); }
+}
+
+function renderLogs(){
+  var c=$('logList'); var ml=monthLogs();
+  if(ml.length===0){ c.innerHTML='<div class="empty">本月尚無紀錄</div>'; return; }
+  c.innerHTML='';
+  var lock=!isViewingCurrent();
+
+  // group this month's logs by date
+  var dates=[], byDate={};
+  for(var i=0;i<ml.length;i++){
+    var dt=ml[i].date;
+    if(!byDate[dt]){ byDate[dt]=[]; dates.push(dt); }
+    byDate[dt].push(ml[i]);
+  }
+  dates.sort(function(a,b){ return b.localeCompare(a); });   // newest day first
+
+  for(var di=0; di<dates.length; di++){
+    (function(dt){
+      var entries=byDate[dt];
+      // aggregate per-item counts + total points + entry count for the day
+      var repAgg={}, proAgg={}, dayPts=0, k, entryCount=entries.length;
+      for(var e=0;e<entries.length;e++){
+        var l=entries[e];
+        for(k in l.reports){ if(l.reports.hasOwnProperty(k)){ repAgg[k]=(repAgg[k]||0)+l.reports[k]; } }
+        for(k in l.procs){ if(l.procs.hasOwnProperty(k)){ proAgg[k]=(proAgg[k]||0)+l.procs[k]; } }
+        dayPts += l.points;
+      }
+      var sumParts=[];
+      for(k in repAgg){ if(repAgg.hasOwnProperty(k)) sumParts.push(k+'×'+repAgg[k]); }
+      for(k in proAgg){ if(proAgg.hasOwnProperty(k)) sumParts.push(k+'×'+proAgg[k]); }
+
+      var dayKey = activeHosp+':'+dt;
+      var isOpen = !!openDays[dayKey];
+
+      var card=document.createElement('div'); card.className='day-card'+(isOpen?' open':'');
+
+      // header (tap to toggle)
+      var head=document.createElement('div'); head.className='day-head';
+      var caret=document.createElement('span'); caret.className='day-caret'; caret.appendChild(document.createTextNode('\u25B6'));
+      var dblk=document.createElement('div'); dblk.className='day-dateblk';
+      var dd=document.createElement('div'); dd.className='day-date'; dd.appendChild(document.createTextNode(dt.slice(5)));
+      var sm=document.createElement('div'); sm.className='day-summary'; sm.appendChild(document.createTextNode(sumParts.length?sumParts.join('、'):'-'));
+      dblk.appendChild(dd); dblk.appendChild(sm);
+      var badge=document.createElement('span'); badge.className='day-count-badge'; badge.appendChild(document.createTextNode(entryCount+' 筆'));
+      var pts=document.createElement('div'); pts.className='day-pts'; pts.appendChild(document.createTextNode(fmt(dayPts)+' pt'));
+      head.appendChild(caret); head.appendChild(dblk); head.appendChild(badge); head.appendChild(pts);
+      head.onclick=function(){ openDays[dayKey]=!openDays[dayKey]; if(openDays[dayKey]) card.className='day-card open'; else card.className='day-card'; };
+      card.appendChild(head);
+
+      // body (individual entries)
+      var body=document.createElement('div'); body.className='day-body';
+      for(var e2=0;e2<entries.length;e2++){
+        (function(l){
+          var rep=[], pro=[], kk;
+          for(kk in l.reports){ if(l.reports.hasOwnProperty(kk)) rep.push(kk+' x'+l.reports[kk]); }
+          for(kk in l.procs){ if(l.procs.hasOwnProperty(kk)) pro.push(kk+' x'+l.procs[kk]); }
+          var dparts=[];
+          if(rep.length) dparts.push('報告: '+rep.join(', '));
+          if(pro.length) dparts.push('操作: '+pro.join(', '));
+          var row=document.createElement('div'); row.className='log-entry';
+          var left=document.createElement('div');
+          var de=document.createElement('div'); de.className='log-detail'; de.appendChild(document.createTextNode(dparts.length?dparts.join(' / '):'-'));
+          left.appendChild(de);
+          var rpts=document.createElement('div'); rpts.className='log-pts'; rpts.appendChild(document.createTextNode(fmt(l.points)+' pt'));
+          row.appendChild(left); row.appendChild(rpts);
+          if(lock){ var sp=document.createElement('span'); sp.style.width='18px'; row.appendChild(sp); }
+          else { var x=document.createElement('button'); x.className='log-x'; x.appendChild(document.createTextNode('\u00D7')); x.onclick=function(){ delLogObj(l); }; row.appendChild(x); }
+          body.appendChild(row);
+        })(entries[e2]);
+      }
+      card.appendChild(body);
+      c.appendChild(card);
+    })(dates[di]);
+  }
+}
+
+function setTabsUI(){
+  $('tabAName').textContent = data.A.name;
+  $('tabBName').textContent = data.B.name;
+  $('tabA').className = 'tab' + (activeHosp==='A'?' active':'');
+  $('tabB').className = 'tab' + (activeHosp==='B'?' active':'');
+  $('inputHosp').textContent = H().name;
+  $('rateHospR').textContent = H().name;
+  $('rateHospP').textContent = H().name;
+  $('valueHosp').textContent = H().name;
+}
+
+function renderCombined(){
+  var ptsA=monthPtsFor(data.A, viewYM);
+  var ptsB=monthPtsFor(data.B, viewYM);
+  var moneyA=ptsA*(data.A.valuePerPoint||0);
+  var moneyB=ptsB*(data.B.valuePerPoint||0);
+  $('combinedLabel').textContent = (isViewingCurrent()?'本月':viewYM+' ')+'兩院合計金額';
+  $('combinedMoney').textContent = fmt(moneyA+moneyB);
+  $('combinedBreak').innerHTML = data.A.name+' $'+fmt(moneyA)+' / '+data.B.name+' $'+fmt(moneyB);
+  $('tabASub').textContent = fmt(ptsA)+' pts · $'+fmt(moneyA);
+  $('tabBSub').textContent = fmt(ptsB)+' pts · $'+fmt(moneyB);
+}
+
+function renderStats(){
+  var h=H();
+  var parts=viewYM.split('-');
+  $('monthTitle').innerHTML = parts[0]+' 年 '+parseInt(parts[1],10)+' 月' + (isClosed(h,viewYM)?'<span class="badge-closed">已結算</span>':'');
+  $('heroLabel').textContent = (isViewingCurrent()? '本月' : '當月') + h.name + '點數';
+  $('logTitle').textContent = (isViewingCurrent()? '當月紀錄' : viewYM+' 紀錄') + ' · ' + h.name;
+  var earliest = earliestYM();
+  $('prevMonth').disabled = (viewYM <= earliest);
+  $('nextMonth').disabled = (viewYM >= CURRENT_YM);
+  if(!isViewingCurrent()){ $('inputPanel').className='panel locked'; $('lockBanner').innerHTML='<div class="lock-note">此月份已結算，僅供回看</div>'; }
+  else { $('inputPanel').className='panel'; $('lockBanner').innerHTML=''; }
+  var c=computeMonthFor(h, viewYM);
+  var totalPts=c.totalPts, reportCount=c.reportCount, procCount=c.procCount;
+  if(isClosed(h,viewYM)){ var snap=h.closedMonths[viewYM]; totalPts=snap.totalPts; reportCount=snap.reportCount; procCount=snap.procCount; }
+  $('totalPts').textContent=fmt(totalPts);
+  $('reportCount').textContent=reportCount;
+  $('procCount').textContent=procCount;
+  $('heroBreak').textContent='報告 '+reportCount+' / 操作 '+procCount;
+  if($('valuePerPoint')!==document.activeElement){ $('valuePerPoint').value = h.valuePerPoint; }
+  $('valHospPts').textContent = fmt(totalPts);
+  $('valHospMoney').textContent = fmt(totalPts*(h.valuePerPoint||0));
+  // today's accumulated money for active hospital (resets daily since TODAY_STR changes)
+  var tPts = todayPtsFor(h);
+  $('todayLabel').textContent = '今日金額 · ' + h.name + '（每日歸零）';
+  $('todayMoney').textContent = fmt(tPts*(h.valuePerPoint||0));
+  $('todayBreak').textContent = fmt(tPts) + ' 點';
+  renderCombined();
+}
+
+function renderAll(){
+  setTabsUI();
+  renderStats();
+  renderInputs();
+  renderReportRates();
+  renderProcRates();
+  renderLogs();
+  save();
+}
+
+function switchHosp(which){
+  if(activeHosp===which) return;
+  activeHosp=which;
+  renderAll();
+}
+
+function shiftMonth(dir){
+  var parts=viewYM.split('-'); var y=parseInt(parts[0],10), m=parseInt(parts[1],10);
+  var d=new Date(y, m-1+dir, 1);
+  var target=ymOf(d);
+  if(target>CURRENT_YM) return;
+  if(target<earliestYM()) return;
+  viewYM=target; renderAll();
+}
+
+var toastT;
+function toast(msg, err){
+  var t=$('toast'); t.textContent=msg; t.className='toast show'+(err?' err':'');
+  clearTimeout(toastT); toastT=setTimeout(function(){ t.className='toast'; },1800);
+}
+
+var STORAGE_KEY = 'radiologyPointsData_v1';
+var _loading = false;   // suppress saving while restoring
+
+function save(){
+  if(_loading) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ data:data, savedAt:new Date().toISOString() }));
+    var s=$('savedStamp'); if(s){ var t=new Date(); s.textContent='已自動儲存 · '+pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds()); }
+  } catch(e){ var s2=$('savedStamp'); if(s2){ s2.textContent='⚠ 本機儲存無法使用（請改用匯出備份）'; } }
+}
+function load(){
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return false;
+    var obj = JSON.parse(raw);
+    if(obj && obj.data && obj.data.A && obj.data.B){ applyData(obj.data); return true; }
+  } catch(e){}
+  return false;
+}
+// merge loaded data into existing hospital objects (keeps structure safe)
+function applyData(d){
+  ['A','B'].forEach(function(key){
+    var src=d[key]; var h=data[key];
+    if(!src) return;
+    if(typeof src.name==='string') h.name=src.name;
+    if(typeof src.valuePerPoint==='number') h.valuePerPoint=src.valuePerPoint;
+    if(Object.prototype.toString.call(src.reportRates)==='[object Array]') h.reportRates=src.reportRates;
+    if(Object.prototype.toString.call(src.procRates)==='[object Array]') h.procRates=src.procRates;
+    if(Object.prototype.toString.call(src.logs)==='[object Array]') h.logs=src.logs;
+    if(src.closedMonths && typeof src.closedMonths==='object') h.closedMonths=src.closedMonths;
+  });
+}
+
+function exportData(){
+  var payload = JSON.stringify({ data:data, exportedAt:new Date().toISOString(), version:1 }, null, 2);
+  var blob = new Blob([payload], {type:'application/json'});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  var stamp = CURRENT_YM + '-' + pad(TODAY.getDate());
+  a.href = url;
+  a.download = 'radiology-points-backup-' + stamp + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  toast('已匯出備份檔');
+}
+
+function importData(file){
+  if(!file) return;
+  var reader = new FileReader();
+  reader.onload = function(e){
+    try {
+      var obj = JSON.parse(e.target.result);
+      var d = (obj && obj.data) ? obj.data : obj;   // accept either wrapped or raw
+      if(!d || !d.A || !d.B){ toast('檔案格式不符',true); return; }
+      applyData(d);
+      runAutoCloseFor(data.A); runAutoCloseFor(data.B);
+      viewYM = CURRENT_YM;
+      renderAll();   // triggers save()
+      toast('已匯入並覆蓋目前資料');
+    } catch(err){ toast('讀取失敗：檔案毀損',true); }
+  };
+  reader.readAsText(file);
+}
+
+function boot(){
+  $('logDate').value = CURRENT_YM+'-'+pad(TODAY.getDate());
+  $('logDate').setAttribute('min', CURRENT_YM+'-01');
+  $('addBtn').onclick = addLog;
+  $('prevMonth').onclick = function(){ shiftMonth(-1); };
+  $('nextMonth').onclick = function(){ shiftMonth(1); };
+  $('tabA').onclick = function(){ switchHosp('A'); };
+  $('tabB').onclick = function(){ switchHosp('B'); };
+  $('addReportBtn').onclick = function(){ H().reportRates.push({name:"新類別",pts:1}); renderReportRates(); renderInputs(); save(); };
+  $('addProcBtn').onclick = function(){ H().procRates.push({name:"新項目",pts:1}); renderProcRates(); renderInputs(); save(); };
+  $('valuePerPoint').oninput = function(){ H().valuePerPoint = parseFloat(this.value)||0; renderStats(); };
+  $('valuePerPoint').onchange = function(){ save(); };
+  $('exportBtn').onclick = exportData;
+  $('importBtn').onclick = function(){ $('importFile').click(); };
+  $('importFile').onchange = function(e){ var f=e.target.files && e.target.files[0]; importData(f); this.value=''; };
+  $('logDate').onchange = renderAll;
+  _loading = true;
+  load();              // restore from localStorage if present
+  _loading = false;
+  runAutoCloseFor(data.A);
+  runAutoCloseFor(data.B);
+  renderAll();
+
+  // if the app is left open across midnight, refresh date + today card
+  setInterval(function(){
+    var now=new Date();
+    var nowStr = ymOf(now)+'-'+pad(now.getDate());
+    if(nowStr !== TODAY_STR){
+      TODAY = now;
+      CURRENT_YM = ymOf(now);
+      TODAY_STR = nowStr;
+      runAutoCloseFor(data.A);
+      runAutoCloseFor(data.B);
+      renderAll();
+    }
+  }, 60000);
+}
+
+if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded', boot); } else { boot(); }
+</script>
+</body>
+</html>
